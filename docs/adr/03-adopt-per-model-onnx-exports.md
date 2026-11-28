@@ -59,10 +59,10 @@ in `src/models.rs`:
 
 The front-ends that the exports omit are implemented in Rust on top of
 `rustfft` (`src/ml/features.rs`), and each one is validated against the
-reference implementation: the Whisper mel filter bank against
-`transformers`' `WhisperFeatureExtractor` (max deviation 1.1e-4, see
-`tests/features_parity.rs`), the NeMo front-end against the reference
-transcript of the Nemotron export.
+reference implementation: the Whisper mel filter bank against a fixture of
+`transformers`' `WhisperFeatureExtractor` output, matched element by element
+within `5e-3` (the `TOLERANCE` of `tests/features_parity.rs`), the NeMo
+front-end against the reference transcript of the Nemotron export.
 
 ## Consequences
 

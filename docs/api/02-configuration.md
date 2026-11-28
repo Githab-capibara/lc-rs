@@ -1,7 +1,7 @@
 # 02. Configuration
 
 - **Status:** Living document
-- **Date:** 2026-11-09
+- **Date:** 2026-11-28
 - **Deciders:** @Githab-capibara
 - **Researcher:** @Githab-capibara
 - **Purpose:** Documents every environment variable and the filesystem layout.
@@ -42,6 +42,9 @@ artefacts — the transcript and the reports the user asked for:
 
 The proxy URL is validated before use. Only the `http`, `https`, `socks5`
 and `socks5h` schemes are accepted.
+
+The `--summary` timeout is not configurable: it is the constant
+`config::DEFAULT_SUMMARY_TIMEOUT_SECS` (120 seconds, `src/summary.rs`).
 
 The proxy applies to every request except the ones addressed to the
 loopback interface (`localhost`, `127.0.0.1`, `::1`), so a local Ollama

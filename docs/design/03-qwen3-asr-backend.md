@@ -105,7 +105,7 @@ The backend lives in `src/ml/qwen.rs` and runs in five steps.
 | Mel bands | 128 | `qwen::NUM_MELS` |
 | Maximum new tokens | 1 024 | `qwen::MAX_NEW_TOKENS` |
 | Decoder hidden size | 1 024 | `config.json` → `decoder.hidden_size` |
-| KV cache | 28 layers × 8 heads × 128 dims | `config.json` |
+| KV cache | 28 layers × 8 key-value heads × 128 dims (GQA: 16 query heads) | `config.json` |
 | Repetition threshold | 20 | `qwen::repair_repetitions` |
 
 ## Output shape

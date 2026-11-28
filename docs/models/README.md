@@ -1,8 +1,9 @@
 # Models
 
-The four checkpoints `lc-rs` uses, and the language identifier that decides
-which one of them runs — plus the optional quantised variant of the Russian
-model.
+The four required checkpoints `lc-rs` uses — the Russian, English and
+multilingual ASR models plus the embedded language identifier that decides
+which one of the ASR models runs — and the two optional quantised variants
+of the Russian and English checkpoints.
 
 | Guide | Purpose |
 |---|---|

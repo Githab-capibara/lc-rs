@@ -43,9 +43,11 @@ The location is overridable with `LCRS_INDEX_PATH` (or
 
 ## Consequences
 
-- **Easier:** searches do not touch the filesystem and do not re-parse the
-  transcripts. The cost of a search is proportional to the number of
-  transcripts, not to their total size.
+- **Easier:** searches open one file instead of walking the transcript
+  directory, and they no longer re-read every transcript artefact from disk.
+  The cost of a search is still proportional to the number of transcripts
+  and to their total length: every entry and its segments are parsed per
+  search, which is the deliberate simplicity trade (`search.rs`).
 - **Easier:** the index is a single file that can be deleted to start over;
   there is no schema migration to run.
 - **Easier:** the index survives a crash — the write is transactional.

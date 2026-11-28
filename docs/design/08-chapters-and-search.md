@@ -11,8 +11,8 @@
 
 ### The index
 
-After a successful run, `pipeline::build_index_entry` assembles the row
-that describes the transcript:
+After a successful run, the private helper `pipeline::build_index_entry`
+assembles the row that describes the transcript:
 
 | Field | Source |
 |---|---|
@@ -25,11 +25,14 @@ that describes the transcript:
 | `chapters` | the chapter list, when the source has one |
 | `transcript` | the path of the transcript file on disk |
 
-The row and the timed segments are written into a `redb` database — see
+The row and the timed segments are written into two `redb` tables,
+`transcripts` and `segments` — see
 [adr/06-store-the-transcript-search-index-in-redb.md](../adr/06-store-the-transcript-search-index-in-redb.md)
 for the rationale. The write is transactional and happens *after* the
 transcript artefacts are on disk, so a failed index update can never lose a
-transcript.
+transcript. When a row lands in the index without its timed segments (an
+older build, or a run that never wrote them), search falls back to sibling
+`.json`/`.txt` artefacts to recover segments.
 
 ### The search
 
@@ -39,7 +42,8 @@ transcript.
 2. every timed segment is matched as well, so a hit carries a timestamp;
 3. the chapter titles are matched, and a chapter hit gets a `+2` bonus.
 
-The ranking rules are the ones of the reference implementation:
+The ranking rules are the ones of the reference implementation; ties break
+by id, then by start time:
 
 ```text
 score = occurrences of the needle in the matched text
@@ -69,7 +73,7 @@ time. The chapter list is written as `<stem>.chapters.json`:
 ```
 
 The chaptered Markdown is the transcript sliced at the chapter boundaries,
-each section headed by the chapter title.
+each section headed by a `## MM:SS Title` line.
 
 ## Constants
 

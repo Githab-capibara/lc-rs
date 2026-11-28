@@ -30,8 +30,12 @@ CUDA is an **opt-in cargo feature**, off by default:
 ```toml
 [features]
 default = []
-cuda = ["ort/cuda"]
+cuda = ["ort/cuda", "ort/copy-dylibs"]
 ```
+
+`ort/copy-dylibs` symlinks the provider libraries next to the built binary;
+without it a CUDA-enabled build silently runs on the CPU, because ONNX
+Runtime looks for the providers beside the executable.
 
 A CPU build has no reference to the CUDA provider at all and therefore no
 way to fail on a missing toolkit. A CUDA build registers the provider

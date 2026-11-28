@@ -103,6 +103,7 @@ them and slices the transcript by time.
 - **The chapter artefacts cannot be written.** A warning is logged and the
   transcript itself is kept — the chapters are an enrichment, not a
   requirement.
-- **The summary needs a `.txt` artefact.** In the single-file mode the
-  Markdown file is used; in the multi-format mode the `.txt` file is used.
-  If neither exists, the summary is skipped with a warning.
+- **The summary needs a `.txt` artefact.** The summary is only produced when
+  the run wrote one (`--output-format txt`, or the multi-format values).
+  The default single-file `md` mode writes no `.txt`, so there the summary
+  is skipped with a warning.

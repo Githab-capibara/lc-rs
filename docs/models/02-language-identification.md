@@ -30,9 +30,10 @@ detection stage needs no download and no installation step.
    one distribution.
 5. **Vote.** Each window also contributes a vote for its best class; the
    votes are tallied per class.
-6. **Decide.** The winner is *confident* when both of the following hold:
-   - the mean posterior of the winning class is at least `0.6`;
-   - the winning class holds at least `0.5` of the summed votes.
+6. **Decide.** The winner is *confident* when **either** of the following
+   holds:
+   - the mean posterior of the winning class is at least `0.6`; or
+   - the winning class holds strictly more than `0.5` of the summed votes.
 
 The class labels are the 45 display names of the classifier, mapped to the
 internal codes by `src/languages.rs` — including the region-qualified
@@ -52,14 +53,16 @@ pseudo-codes for the Chinese variants (`cnh` for Hakka Chin, and so on).
 
 ```rust
 pub struct LangIdResult {
-    pub name: String,   // "Ukrainian"
     pub code: String,   // "uk"
+    pub name: String,   // "Ukrainian"
     pub score: f32,     // the mean posterior of the winner
-    pub votes: BTreeMap<String, f32>, // the vote tally
+    pub scores: BTreeMap<String, f32>, // the five best classes and their posteriors
+    pub votes: BTreeMap<String, u32>, // how many windows voted for each class
 }
 ```
 
-`LangIdResult::confident()` reports whether the two thresholds were met.
+`LangIdResult::confident()` reports whether either threshold was met; a
+50/50 vote split is not a decision, so the vote test is strict.
 
 ## Failure modes
 

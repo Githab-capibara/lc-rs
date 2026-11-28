@@ -21,7 +21,7 @@ context that forced the choice, the choice itself, and its consequences.
 | [14-fuse-the-mel-front-end-into-the-fft-loop](14-fuse-the-mel-front-end-into-the-fft-loop.md) | Fuse the mel front-end into the FFT loop | Accepted | 2026-11-19 |
 | [15-prune-the-dependency-tree](15-prune-the-dependency-tree.md) | Prune the dependency tree and drop the oniguruma regex engine | Accepted | 2026-11-19 |
 | [16-reject-caching-the-redb-connection](16-reject-caching-the-redb-connection.md) | Reject caching the redb connection | Rejected | 2026-11-19 |
-| [17-place-inference-by-the-measured-vram-budget](17-place-inference-by-the-measured-vram-budget.md) | Place inference by the measured VRAM budget, CPU first as the fallback | Accepted | 2026-11-19 |
+| [17-place-inference-by-the-measured-vram-budget](17-place-inference-by-the-measured-vram-budget.md) | Place the inference on the measured VRAM budget, CPU first as the fallback | Accepted | 2026-11-19 |
 
 ## The decisions in one paragraph
 

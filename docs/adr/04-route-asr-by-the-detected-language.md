@@ -34,8 +34,8 @@ Detect the spoken language first, then route:
 
 Detection uses the ECAPA-TDNN classifier (`langid-ecapa`, 45 languages,
 embedded in the binary). A result is *confident* when the posterior of the
-winning class is at least `0.6` **and** the winning class holds at least
-`0.5` of the summed votes across the analysed windows; below that the
+winning class is at least `0.6` **or** the winning class holds strictly more
+than `0.5` of the summed votes across the analysed windows; below that the
 multilingual Nemotron model is used instead of guessing
 (`src/ml/langid.rs`, `src/pipeline.rs::resolve_model`).
 

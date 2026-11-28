@@ -52,17 +52,23 @@ division.
 | Module | Responsibility |
 |---|---|
 | `src/cli.rs` | the command-line definitions and the dispatch |
-| `src/config.rs` | the environment-driven configuration |
-| `src/pipeline.rs` | the end-to-end orchestration |
-| `src/downloader.rs` | the `yt-dlp` driver |
+| `src/config.rs` | the environment-driven configuration (proxy, models, index) |
+| `src/downloader.rs` | the `yt-dlp` driver (media download, metadata) |
 | `src/audio.rs` | the `ffmpeg` driver and the 16 kHz mono normalisation |
-| `src/ml/` | the ONNX Runtime backends: `langid`, `parakeet`, `nemotron`, `qwen`, and the shared feature extractors |
-| `src/gpu.rs` | the VRAM budget and the GPU/CPU placement decision |
-| `src/formatter.rs` | the transcript serialisers |
+| `src/formatter.rs` | the transcript serialisers (md/txt/srt/vtt/json) |
 | `src/chapters.rs` | the chapter markers and the transcript slicing |
 | `src/search.rs` | the redb-backed search index |
 | `src/summary.rs` | the optional local Ollama summary |
-| `src/models.rs` | the model registry and the downloader |
+| `src/batch.rs` | sequential multi-source runs from a URL list |
+| `src/playlist.rs` | `yt-dlp` playlist expansion |
+| `src/pipeline.rs` | the end-to-end orchestration |
+| `src/ml/` | the ONNX Runtime backends: `langid`, `parakeet`, `nemotron`, `qwen`, plus the shared `asr`, `features` and `wav` helpers |
+| `src/gpu.rs` | the VRAM budget and the GPU/CPU placement decision |
+| `src/models.rs` | the checkpoint registry, sizes and integrity checks |
+| `src/languages.rs` | language name ↔ ISO code normalisation |
+| `src/net.rs` | the SOCKS5 proxy policy, Tor control rotation and bot-block detection |
+| `src/proc.rs` | child-process spawning and proxy environment |
+| `src/paths.rs` | data and index directory resolution |
 | `src/doctor.rs` | the diagnostics |
 | `src/errors.rs` | the error taxonomy |
 

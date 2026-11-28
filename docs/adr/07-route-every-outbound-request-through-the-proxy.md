@@ -52,8 +52,11 @@ Every outbound request goes through the SOCKS5 proxy configured by
   the local Ollama instance and the proxy itself stay direct. For `yt-dlp`
   the exclusion is expressed through `NO_PROXY` in its environment.
 
-The proxy URL is validated before it is used, and only `http`, `https`,
-`socks5` and `socks5h` schemes are accepted.
+The proxy URL is validated before it is used: a malformed value is
+reported as a usage error at start-up (`downloader::http_client_with`),
+before the first request, instead of surfacing mid-download. The schemes
+in practice are `socks5h` (the default), `socks5`, `http` and `https`,
+which is what the default and the documented examples use.
 
 Five tests hold the policy in place: one proves that a request to a remote
 host reaches the proxy, one that a request to the loopback does not, and

@@ -189,4 +189,4 @@ Exit code `1` when nothing matched.
 | `0` | success |
 | `1` | the run failed — a missing dependency, a failed download, a failed transcription |
 | `2` | a usage error — an unknown flag, an invalid value, both `<URL>` and `--batch` |
-| `130` | the run was interrupted (Ctrl-C) |
+| `130` | a confirmation was aborted (EOF on stdin — `lc-rs model rm` declined without a reply) |

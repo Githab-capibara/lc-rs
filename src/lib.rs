@@ -11,15 +11,24 @@
 //! |--------|----------------|
 //! | [`cli`] | clap command-line definitions and dispatch |
 //! | [`config`] | environment-driven configuration (proxy, models, index) |
-//! | [`downloader`] | `yt-dlp` driver (media download, metadata, playlists) |
+//! | [`downloader`] | `yt-dlp` driver (media download, metadata) |
 //! | [`audio`] | `ffmpeg` driver + 16 kHz mono WAV normalisation |
 //! | [`formatter`] | transcript serialisers (md/txt/srt/vtt/json) |
 //! | [`chapters`] | chapter markers and transcript slicing |
 //! | [`search`] | redb-backed transcript index and substring search |
 //! | [`summary`] | optional local-Ollama summary |
+//! | [`batch`] | sequential multi-source runs from a URL list |
+//! | [`playlist`] | `yt-dlp` playlist expansion |
 //! | [`pipeline`] | end-to-end orchestration |
 //! | [`ml`] | ONNX Runtime inference (LangID + the three ASR models) |
 //! | [`gpu`] | VRAM budget and the GPU/CPU placement decision |
+//! | [`models`] | the checkpoint registry, sizes and integrity checks |
+//! | [`languages`] | language name ↔ ISO code normalisation |
+//! | [`net`] | Tor control rotation and bot-block detection |
+//! | [`proc`] | child-process spawning and proxy environment |
+//! | [`paths`] | data and index directory resolution |
+//! | [`doctor`] | environment self-check |
+//! | [`errors`] | the crate-wide error hierarchy |
 
 #![deny(warnings)]
 #![forbid(unsafe_code)]

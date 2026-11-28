@@ -69,7 +69,7 @@ a multi-gigabyte download.
 | `0` | success |
 | `1` | a runtime failure — any `Error` variant that is not a usage error |
 | `2` | a usage error — clap rejected the arguments, or the CLI detected an invalid combination |
-| `130` | `Error::Interrupted` |
+| `130` | a confirmation was aborted (EOF on stdin — `lc-rs model rm` declined without a reply) |
 
 ## Warnings versus errors
 
