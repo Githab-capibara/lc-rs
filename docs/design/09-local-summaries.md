@@ -13,9 +13,11 @@
 whole feature is optional and best-effort: the transcript pipeline succeeds
 whether or not the summary is produced.
 
-1. **Read the transcript.** The `.txt` artefact is read; in the default
-   single-file mode the Markdown artefact is used instead, because that is
-   the file that exists.
+1. **Read the transcript.** The `.txt` artefact is read. A run only has a
+   `.txt` when the output format produces one: `--output-format txt`, and
+   the multi-format values (`all`, `full`, `complete`) — the default
+   single-file `md` mode has no `.txt`, and the summary is skipped there
+   with a warning.
 2. **Build the prompt.** The built-in template (`assets/summary_prompt.txt`)
    receives the transcript. `--summary-prompt FILE` replaces the template.
 3. **POST to Ollama.** The request goes to
@@ -36,10 +38,26 @@ whether or not the summary is produced.
 
 ## Output shape
 
+The built-in template (`assets/summary_prompt.txt`) asks for exactly four
+sections, in this order:
+
 ```markdown
-The speaker discusses how the country can support its citizens, and what
-each person can do in return.
+## TL;DR
+Two to four sentences covering the main takeaway.
+
+## Key points
+Bullet list of the most important ideas.
+
+## Notable quotes
+Direct quotes worth keeping. Omit this section if none stand out.
+
+## Action items
+Concrete follow-ups for the listener. Omit this section if none.
 ```
+
+The template ends with `Use only what the transcript says. Do not invent
+facts.` and a `Transcript:` section carrying the substituted text. A custom
+`--summary-prompt FILE` may replace it with anything.
 
 The file is written next to the transcript, in the output directory.
 
@@ -52,7 +70,7 @@ down would be absurd.
 | Failure | What the user sees |
 |---|---|
 | Ollama is not running | a warning; the run succeeds |
-| The model is not pulled | a warning naming the missing model |
+| The model is not pulled | a warning carrying Ollama's HTTP status and body |
 | The request times out | a warning; the run succeeds |
 | The transcript is too long for the model's context | a warning; the run succeeds |
 
