@@ -15,3 +15,7 @@
 
 # Docs build artefacts.
 /docs/_book/
+
+# Harness worktrees and swarm run state: local, large, never part of the repo.
+/.dsh/
+/.dsh-swarm/
