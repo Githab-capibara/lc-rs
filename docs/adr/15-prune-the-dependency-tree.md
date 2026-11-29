@@ -48,7 +48,7 @@ The dependency set becomes the smallest one that still does the job:
   so the release binary stops carrying it.
 - **`redb` 4.4 → 4.6.** A same-major refresh of the pure-Rust store; the API
   the index uses is unchanged.
-- **`clap` stays at `"4.6"`.** It already resolves to 4.6.8; bumping the lock
+- **`clap` stays at `"4.6"`.** It already resolves to 4.6.7; bumping the lock
   entry only would add diff noise without changing the build.
 
 ## Consequences

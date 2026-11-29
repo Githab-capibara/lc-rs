@@ -31,8 +31,9 @@ The row and the timed segments are written into two `redb` tables,
 for the rationale. The write is transactional and happens *after* the
 transcript artefacts are on disk, so a failed index update can never lose a
 transcript. When a row lands in the index without its timed segments (an
-older build, or a run that never wrote them), search falls back to sibling
-`.json`/`.txt` artefacts to recover segments.
+older build, or a run that never wrote them), search falls back to the
+sibling `.json` or `.srt` artefact and, failing that, splits the transcript
+file itself into one synthetic segment per line.
 
 ### The search
 

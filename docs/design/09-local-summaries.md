@@ -13,11 +13,11 @@
 whole feature is optional and best-effort: the transcript pipeline succeeds
 whether or not the summary is produced.
 
-1. **Read the transcript.** The `.txt` artefact is read. A run only has a
-   `.txt` when the output format produces one: `--output-format txt`, and
-   the multi-format values (`all`, `full`, `complete`) — the default
-   single-file `md` mode has no `.txt`, and the summary is skipped there
-   with a warning.
+1. **Read the transcript.** The `.txt` artefact is read, and in the default
+   single-file `md` mode `txt` points at the Markdown file just written, so
+   the summary works there too. Only an output format that writes neither
+   (`srt`, `vtt`, `json` alone) leaves no artefact, and the summary is
+   skipped with a warning.
 2. **Build the prompt.** The built-in template (`assets/summary_prompt.txt`)
    receives the transcript. `--summary-prompt FILE` replaces the template.
 3. **POST to Ollama.** The request goes to
@@ -32,7 +32,7 @@ whether or not the summary is produced.
 | Constant | Value | Owner |
 |---|---|---|
 | Endpoint | `http://localhost:11434/api/generate` | `config::DEFAULT_SUMMARY_ENDPOINT` |
-| Model | `llama3.1:8b` | `config::DEFAULT_SUMMARY_MODEL` |
+| Model | `llama3.1:8b` | `summary::DEFAULT_MODEL` (via `config::DEFAULT_SUMMARY_MODEL`) |
 | Timeout | 120 s | `config::DEFAULT_SUMMARY_TIMEOUT_SECS` |
 | Built-in prompt | `assets/summary_prompt.txt` | `summary::built_in_prompt` |
 

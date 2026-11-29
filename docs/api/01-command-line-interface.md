@@ -113,6 +113,9 @@ Models:
   ➖ parakeet-tdt-0.6b-v3-int8 (~670 MB)  (NVIDIA Parakeet TDT 0.6B v3 — English, int8 graphs (smaller, less faithful))
   ✅ nemotron-3.5-asr-streaming-0.6b (~1021 MB)  (NVIDIA Nemotron 3.5 ASR Streaming 0.6B — 40 languages, int8 graphs)
 
+A `cuda` build adds a `GPU placement` section after the models: the card, the
+provider's verdict and every installed checkpoint's placement.
+
 All checks passed. You're good to go: lc-rs <url-or-file>
 ```
 

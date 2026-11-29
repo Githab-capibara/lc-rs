@@ -58,11 +58,13 @@ before the first request, instead of surfacing mid-download. The schemes
 in practice are `socks5h` (the default), `socks5`, `http` and `https`,
 which is what the default and the documented examples use.
 
-Five tests hold the policy in place: one proves that a request to a remote
-host reaches the proxy, one that a request to the loopback does not, and
-three that the child process sees the proxy of the run, does not see an
-ambient proxy when the run disabled it, and excludes the loopback hosts
-through `NO_PROXY`.
+Four tests hold the policy in place: `downloader::the_proxy_is_used_for_remote_hosts`
+and `downloader::the_proxy_is_skipped_for_loopback_hosts` cover the request
+side, and `proc::the_configured_proxy_reaches_the_child_environment` and
+`proc::a_disabled_proxy_is_removed_from_the_child_environment` cover the
+child-process environment. The `NO_PROXY` exclusion of the loopback hosts
+is checked at the unit level by `config::no_proxy_hosts_include_loopback`
+and the default by `config::default_proxy_is_tor_socks`.
 
 ## Consequences
 
