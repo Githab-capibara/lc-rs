@@ -12,7 +12,7 @@
 ### The index
 
 After a successful run, the private helper `pipeline::build_index_entry`
-assembles the row that describes the transcript:
+(`src/pipeline.rs`) assembles the row that describes the transcript:
 
 | Field | Source |
 |---|---|
@@ -25,8 +25,10 @@ assembles the row that describes the transcript:
 | `chapters` | the chapter list, when the source has one |
 | `transcript` | the path of the transcript file on disk |
 
-The row and the timed segments are written into two `redb` tables,
-`transcripts` and `segments` — see
+The row and the timed segments are written into two `redb` tables
+(`src/search.rs`), `transcripts` (one JSON `IndexEntry` per transcript,
+keyed by id) and `segments` (one JSON array of timed segments, keyed by
+the same id) — see
 [adr/06-store-the-transcript-search-index-in-redb.md](../adr/06-store-the-transcript-search-index-in-redb.md)
 for the rationale. The write is transactional and happens *after* the
 transcript artefacts are on disk, so a failed index update can never lose a
@@ -40,7 +42,11 @@ file itself into one synthetic segment per line.
 `lc-rs search TERM` scans the index for the needle:
 
 1. every transcript is matched against the needle, case-insensitively;
-2. every timed segment is matched as well, so a hit carries a timestamp;
+2. every timed segment is matched as well, so a hit carries a timestamp.
+   When a transcript has no indexed segments, `search::fallback_segments`
+   falls back to the sibling `.json` or `.srt` on disk, and failing that to
+   one synthetic segment per non-empty line of the transcript (those hits
+   carry no timestamp);
 3. the chapter titles are matched, and a chapter hit gets a `+2` bonus.
 
 The ranking rules are the ones of the reference implementation; ties break

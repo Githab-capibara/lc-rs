@@ -13,11 +13,11 @@
 whole feature is optional and best-effort: the transcript pipeline succeeds
 whether or not the summary is produced.
 
-1. **Read the transcript.** The `.txt` artefact is read, and in the default
-   single-file `md` mode `txt` points at the Markdown file just written, so
-   the summary works there too. Only an output format that writes neither
-   (`srt`, `vtt`, `json` alone) leaves no artefact, and the summary is
-   skipped with a warning.
+1. **Read the transcript.** The `.txt` artefact is read. In the default
+   single-file `md` mode `txt` points at the Markdown file just written
+   (`src/pipeline.rs`), so the summary works there too. Only an output
+   format that writes neither (`srt`, `vtt`, `json` alone) leaves no
+   artefact, and the summary is skipped with a warning.
 2. **Build the prompt.** The built-in template (`assets/summary_prompt.txt`)
    receives the transcript. `--summary-prompt FILE` replaces the template.
 3. **POST to Ollama.** The request goes to
