@@ -26,10 +26,13 @@ detection stage needs no download and no installation step.
    inference cost without bound.
 3. **Infer.** Each window is passed through the graph as a `[1, samples]`
    tensor; the output is the posterior over the 45 classes.
-4. **Average.** The posteriors of the non-silent windows are averaged into
-   one distribution.
-5. **Vote.** Each window also contributes a vote for its best class; the
-   votes are tallied per class.
+4. **Average.** Every classified window's posteriors are summed and then
+   divided by the window count into one distribution.
+5. **Vote.** Inside the same loop each window adds a vote for the argmax of
+   the *running* sum — the accumulated posteriors including that window, not
+   that window's own posterior. The votes are tallied per class. This is a
+   faithful reproduction of the reference implementation's loop, quirks
+   included, and is what the routing decision therefore matches.
 6. **Decide.** The winner is *confident* when **either** of the following
    holds:
    - the mean posterior of the winning class is at least `0.6`; or

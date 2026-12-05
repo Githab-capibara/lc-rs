@@ -31,9 +31,9 @@ whether or not the summary is produced.
 
 | Constant | Value | Owner |
 |---|---|---|
-| Endpoint | `http://localhost:11434/api/generate` | `config::DEFAULT_SUMMARY_ENDPOINT` |
-| Model | `llama3.1:8b` | `summary::DEFAULT_MODEL` (via `config::DEFAULT_SUMMARY_MODEL`) |
-| Timeout | 120 s | `config::DEFAULT_SUMMARY_TIMEOUT_SECS` |
+| Endpoint | `http://localhost:11434/api/generate` | `config::DEFAULT_SUMMARY_ENDPOINT` (also exposed as `summary::DEFAULT_ENDPOINT`) |
+| Model | `llama3.1:8b` | `config::DEFAULT_SUMMARY_MODEL` (also exposed as `summary::DEFAULT_MODEL`) |
+| Timeout | 120 s | `config::DEFAULT_SUMMARY_TIMEOUT_SECS` (also exposed as `summary::DEFAULT_TIMEOUT_SECS`) |
 | Built-in prompt | `assets/summary_prompt.txt` | `summary::built_in_prompt` |
 
 ## Output shape

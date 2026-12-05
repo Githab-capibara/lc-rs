@@ -14,13 +14,13 @@ use crate::config;
 use crate::errors::Result;
 
 /// Default Ollama model used by `--summary`.
-pub const DEFAULT_MODEL: &str = "llama3.1:8b";
+pub const DEFAULT_MODEL: &str = config::DEFAULT_SUMMARY_MODEL;
 
 /// Default Ollama endpoint used by `--summary`.
-pub const DEFAULT_ENDPOINT: &str = "http://localhost:11434/api/generate";
+pub const DEFAULT_ENDPOINT: &str = config::DEFAULT_SUMMARY_ENDPOINT;
 
 /// Default summary timeout in seconds.
-pub const DEFAULT_TIMEOUT_SECS: u64 = 120;
+pub const DEFAULT_TIMEOUT_SECS: u64 = config::DEFAULT_SUMMARY_TIMEOUT_SECS;
 
 /// The built-in prompt template.
 pub fn built_in_prompt() -> &'static str {

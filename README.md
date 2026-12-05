@@ -306,9 +306,10 @@ Everything lives in [`docs/`](docs) (master index:
 
 ```bash
 cargo build --release
-cargo test --all-features
+cargo test --all-features --all-targets
 cargo clippy --all-targets --all-features
-cargo fmt --all
+cargo fmt --all -- --check
+npx --yes markdownlint-cli2@0.24.2 'README.md' 'docs/**/*.md'
 ```
 
 The crate denies warnings, forbids unsafe code and lints pedantic:

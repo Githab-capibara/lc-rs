@@ -12,6 +12,7 @@ anywhere.
 | Guide | Purpose |
 |---|---|
 | [design/01-pipeline-stages.md](design/01-pipeline-stages.md) | The end-to-end five-stage pipeline and the files it produces |
+| [design/09-local-summaries.md](design/09-local-summaries.md) | Local Ollama summaries and shared default constants |
 | [api/01-command-line-interface.md](api/01-command-line-interface.md) | Every CLI flag and subcommand |
 | [api/02-configuration.md](api/02-configuration.md) | Every environment variable and the filesystem layout |
 | [adr/01-run-models-in-process-through-onnx-runtime.md](adr/01-run-models-in-process-through-onnx-runtime.md) | Why the Python runtimes are gone |
@@ -33,6 +34,7 @@ anywhere.
 | Page | What it answers |
 |---|---|
 | [design/01-pipeline-stages.md](design/01-pipeline-stages.md) | What does a run actually do, and what files come out? |
+| [design/09-local-summaries.md](design/09-local-summaries.md) | How does local Ollama summarisation work? |
 | [design/02-model-selection.md](design/02-model-selection.md) | Which model serves which language? |
 | [design/03-qwen3-asr-backend.md](design/03-qwen3-asr-backend.md) | How does the Russian model actually work? |
 | [adr/02-pin-the-onnx-graph-optimisation-level.md](adr/02-pin-the-onnx-graph-optimisation-level.md) | Why is the graph optimisation level pinned to `ORT_ENABLE_ALL`? |

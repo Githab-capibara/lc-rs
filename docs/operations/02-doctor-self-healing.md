@@ -133,9 +133,9 @@ and suggests the manual command.
 Two gaps cannot be repaired automatically, and are only reported as advice
 in the "How to fix" section:
 
-* **the browser cookies** — a Netscape cookie jar has to be exported by the
+- **the browser cookies** — a Netscape cookie jar has to be exported by the
   user, or a browser with a logged-in session has to be named;
-* **the Tor control port** — it has to be enabled in `torrc`.
+- **the Tor control port** — it has to be enabled in `torrc`.
 
 A `--features cuda` build on a machine without the CUDA 13 runtime adds a
 third piece of advice: the provider cannot register, so every run stays on

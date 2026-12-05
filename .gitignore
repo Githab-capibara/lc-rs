@@ -19,3 +19,6 @@
 # Harness worktrees and swarm run state: local, large, never part of the repo.
 /.dsh/
 /.dsh-swarm/
+
+# Local shrink-anything analysis reports.
+/.shrink/

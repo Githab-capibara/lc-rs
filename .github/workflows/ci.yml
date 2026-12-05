@@ -40,7 +40,10 @@ jobs:
         run: cargo clippy --all-targets --all-features -- --deny warnings
 
       - name: Test
-        run: cargo test --all-features
+        run: cargo test --all-features --all-targets
+
+      - name: Check the documentation
+        run: npx --yes markdownlint-cli2@0.24.2 'README.md' 'docs/**/*.md'
 
       - name: Build the release binary
         run: cargo build --release

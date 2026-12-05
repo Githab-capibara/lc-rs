@@ -192,4 +192,53 @@ mod tests {
         assert!(NO_PROXY_HOSTS.contains(&"127.0.0.1"));
         assert!(NO_PROXY_HOSTS.contains(&"localhost"));
     }
+
+    #[test]
+    fn summary_defaults_match_the_public_summary_constants() {
+        assert_eq!(DEFAULT_SUMMARY_MODEL, crate::summary::DEFAULT_MODEL);
+        assert_eq!(DEFAULT_SUMMARY_ENDPOINT, crate::summary::DEFAULT_ENDPOINT);
+        assert_eq!(
+            DEFAULT_SUMMARY_TIMEOUT_SECS,
+            crate::summary::DEFAULT_TIMEOUT_SECS
+        );
+    }
+
+    #[test]
+    fn proxy_env_for_exports_upper_and_lower_case_proxy_variables() {
+        let env = proxy_env_for("socks5h://127.0.0.1:9050");
+
+        for key in [
+            "ALL_PROXY",
+            "all_proxy",
+            "HTTP_PROXY",
+            "http_proxy",
+            "HTTPS_PROXY",
+            "https_proxy",
+        ] {
+            assert_eq!(
+                env.iter()
+                    .find(|(name, _)| name == key)
+                    .map(|(_, value)| value.as_str()),
+                Some("socks5h://127.0.0.1:9050"),
+                "missing or incorrect {key}"
+            );
+        }
+    }
+
+    #[test]
+    fn proxy_env_for_keeps_loopback_hosts_direct() {
+        let env = proxy_env_for("socks5h://127.0.0.1:9050");
+        let no_proxy = env
+            .iter()
+            .find(|(name, _)| name == "NO_PROXY")
+            .map(|(_, value)| value.as_str())
+            .expect("NO_PROXY must be exported");
+
+        for host in NO_PROXY_HOSTS {
+            assert!(
+                no_proxy.split(',').any(|entry| entry == host),
+                "{host} must bypass the proxy"
+            );
+        }
+    }
 }

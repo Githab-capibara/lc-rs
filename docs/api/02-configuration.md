@@ -44,7 +44,9 @@ The proxy URL is validated before use. Only the `http`, `https`, `socks5`
 and `socks5h` schemes are accepted.
 
 The `--summary` timeout is not configurable: it is the constant
-`config::DEFAULT_SUMMARY_TIMEOUT_SECS` (120 seconds, `src/summary.rs`).
+`config::DEFAULT_SUMMARY_TIMEOUT_SECS` (120 seconds, defined in
+`src/config.rs` and re-exported by `src/summary.rs` as
+`summary::DEFAULT_TIMEOUT_SECS`).
 
 The proxy applies to every request except the ones addressed to the
 loopback interface (`localhost`, `127.0.0.1`, `::1`), so a local Ollama
