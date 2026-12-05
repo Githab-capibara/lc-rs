@@ -8,7 +8,7 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust%20edition-2024-blue?logo=rust&logoColor=white" alt="Rust edition 2024"></a>
   <img src="https://img.shields.io/badge/MSRV-1.98-blue?logo=rust&logoColor=white" alt="MSRV 1.98">
   <img src="https://img.shields.io/badge/unsafe%20code-forbid-8250df?logo=rust&logoColor=white" alt="unsafe code: forbid">
-  <img src="https://img.shields.io/badge/Rust-12.6k%20lines-dea584?logo=rust&logoColor=white" alt="12.6k lines of Rust">
+  <img src="https://img.shields.io/badge/Rust-12.7k%20lines-dea584?logo=rust&logoColor=white" alt="12.7k lines of Rust">
 </p>
 <p>
   <a href="https://github.com/Githab-capibara/lc-rs/stargazers"><img src="https://img.shields.io/github/stars/Githab-capibara/lc-rs?style=flat&logo=github" alt="GitHub stars"></a>
