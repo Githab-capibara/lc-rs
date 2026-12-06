@@ -30,6 +30,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use crate::ml::CudaSupport;
+
 /// One MiB — the unit `nvidia-smi` reports VRAM in, and the unit the arena
 /// limit is expressed in.
 pub const MIB: usize = 1 << 20;
@@ -244,6 +246,12 @@ fn cpu_reason(free_mib: Option<usize>) -> String {
     if !COMPILED {
         return "the build has no CUDA execution provider".to_string();
     }
+    // A missing CUDA runtime outranks the card's numbers: the card being
+    // busy and the runtime being absent both end at the CPU, but only one
+    // of them is fixed by installing a library.
+    if let CudaSupport::Unavailable(reason) = crate::ml::cuda_support() {
+        return reason;
+    }
     match free_mib {
         Some(_) => "the card is too busy to host the model".to_string(),
         None if !crate::config::use_cuda() => "the GPU was disabled through LCRS_CUDA".to_string(),
@@ -352,6 +360,17 @@ pub fn plan_for(free_mib: Option<usize>, model_bytes: u64) -> Decision {
     // is more useful than one that says "unknown".
     let required_mib = Decision::required_mib(model_bytes);
     if !COMPILED || !crate::config::use_cuda() {
+        return Decision {
+            placement: Placement::Cpu,
+            free_mib,
+            required_mib,
+        };
+    }
+    // A provider that is compiled in but cannot register here — a CUDA
+    // runtime the build does not have — is a CPU machine in practice, and
+    // reporting a GPU placement for it is a report of something that
+    // cannot happen.
+    if let CudaSupport::Unavailable(_) = crate::ml::cuda_support() {
         return Decision {
             placement: Placement::Cpu,
             free_mib,
@@ -524,24 +543,31 @@ mod tests {
             "unexpected summary: {}",
             capped.summary()
         );
-        let cpu = Decision::for_budget(Some(100), 600 * MIB as u64);
-        if COMPILED {
-            assert!(
+        let cpu = plan_for(Some(100), 600 * MIB as u64);
+        match crate::ml::cuda_support() {
+            CudaSupport::Available if crate::config::use_cuda() => assert!(
                 cpu.summary().contains("too busy"),
-                "unexpected summary: {}",
+                "a busy card is its own cause: {}",
                 cpu.summary()
-            );
-        } else {
-            assert!(
+            ),
+            CudaSupport::Unavailable(reason) => assert!(
+                cpu.summary().contains(&reason),
+                "a missing runtime is its own cause: {}",
+                cpu.summary()
+            ),
+            _ => assert!(
                 cpu.summary().contains("no CUDA execution provider"),
                 "a CPU build blames the build, not the card: {}",
                 cpu.summary()
-            );
+            ),
         }
     }
 
     /// The reason a run stayed on the CPU is what tells the user what to
     /// change, so the three causes must not collapse into one phrase.
+    ///
+    /// The causes are: the build, the provider's runtime, the toggle and the
+    /// card. Each one has its own fix, so none of them shares its wording.
     #[test]
     fn the_summary_names_why_the_model_is_on_the_cpu() {
         if !COMPILED {
@@ -553,38 +579,48 @@ mod tests {
             );
             return;
         }
-        let busy = Decision::for_budget(Some(100), 600 * MIB as u64);
-        assert!(
-            busy.summary().contains("too busy"),
-            "a busy card is its own cause: {}",
-            busy.summary()
-        );
+        let busy = plan_for(Some(100), 600 * MIB as u64);
+        match crate::ml::cuda_support() {
+            CudaSupport::Available if crate::config::use_cuda() => assert!(
+                busy.summary().contains("too busy"),
+                "a busy card is its own cause: {}",
+                busy.summary()
+            ),
+            CudaSupport::Unavailable(reason) => assert!(
+                busy.summary().contains(&reason),
+                "a missing runtime is its own cause, distinct from a busy card: {}",
+                busy.summary()
+            ),
+            _ => assert!(
+                busy.summary().contains("no CUDA execution provider"),
+                "unexpected summary: {}",
+                busy.summary()
+            ),
+        }
     }
 
     /// The gate in front of the table: a placement this build cannot
     /// execute is not a placement it may report.
+    ///
+    /// The provider being compiled in is not the same as it being able to
+    /// register: a build with the feature and no CUDA runtime behind it
+    /// plans the CPU, exactly like a build without the feature.
     #[test]
     fn a_placement_the_build_cannot_execute_is_not_reported() {
         let decision = plan_for(Some(6000), 600 * MIB as u64);
-        if COMPILED && crate::config::use_cuda() {
-            assert_eq!(
+        match crate::ml::cuda_support() {
+            CudaSupport::Available if crate::config::use_cuda() => assert_eq!(
                 decision.placement,
                 Placement::Gpu {
                     memory_limit_mib: None
                 },
-                "a build with the provider places a checkpoint that fits"
-            );
-        } else {
-            assert_eq!(
+                "a build that can register the provider places a checkpoint that fits"
+            ),
+            _ => assert_eq!(
                 decision.placement,
                 Placement::Cpu,
-                "a build without the provider reports the CPU"
-            );
-            assert!(
-                decision.summary().contains("no CUDA execution provider"),
-                "unexpected summary: {}",
-                decision.summary()
-            );
+                "a build that cannot register the provider reports the CPU"
+            ),
         }
     }
 
@@ -653,5 +689,51 @@ mod tests {
             PROBE_TIMEOUT <= Duration::from_secs(5),
             "the probe gave up within the timeout: {PROBE_TIMEOUT:?}"
         );
+    }
+
+    /// A compiled-in provider that cannot register here is a CPU machine in
+    /// practice, and the report must say so.
+    ///
+    /// The plan used to trust the card's numbers alone, so a build with the
+    /// `cuda` feature and no CUDA runtime reported
+    /// "GPU, unbounded arena" while every session it created fell back to
+    /// the CPU.
+    #[test]
+    fn the_plan_never_promises_a_gpu_the_provider_cannot_serve() {
+        let everywhere = match crate::ml::cuda_support() {
+            CudaSupport::Unavailable(_) => {
+                // This build: a missing runtime beats any amount of VRAM.
+                assert_eq!(
+                    plan_for(Some(usize::MAX), 600 * MIB as u64).placement,
+                    Placement::Cpu,
+                    "a build that cannot register the provider must not plan a GPU placement"
+                );
+                // The disabled and unbuilt paths are the same answer for a
+                // different reason, and must be reachable on the machine
+                // that does have the runtime.
+                return;
+            }
+            CudaSupport::Available => plan_for(Some(usize::MAX), 600 * MIB as u64).placement,
+            CudaSupport::NotCompiled => Placement::Cpu,
+        };
+        assert_eq!(everywhere, Placement::Cpu);
+    }
+
+    /// The reason a placement lands on the CPU names the cause, not a
+    /// category of causes: a missing runtime is a different problem from a
+    /// busy card and the two are fixed differently.
+    #[test]
+    fn a_cpu_placement_reports_the_real_reason() {
+        let reason = cpu_reason(Some(CARD.total_mib));
+        assert!(!reason.is_empty(), "the reason is always stated");
+        match crate::ml::cuda_support() {
+            CudaSupport::Unavailable(reason) => {
+                assert_eq!(cpu_reason(Some(CARD.total_mib)), reason);
+            }
+            _ => assert!(
+                reason.contains("card") || reason.contains("cuda") || reason.contains("CUDA"),
+                "expected a card- or provider-shaped reason, got {reason:?}"
+            ),
+        }
     }
 }

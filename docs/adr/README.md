@@ -22,6 +22,7 @@ context that forced the choice, the choice itself, and its consequences.
 | [15-prune-the-dependency-tree](15-prune-the-dependency-tree.md) | Prune the dependency tree and drop the oniguruma regex engine | Accepted | 2026-11-19 |
 | [16-reject-caching-the-redb-connection](16-reject-caching-the-redb-connection.md) | Reject caching the redb connection | Rejected | 2026-11-19 |
 | [17-place-inference-by-the-measured-vram-budget](17-place-inference-by-the-measured-vram-budget.md) | Place the inference on the measured VRAM budget, CPU first as the fallback | Accepted | 2026-11-19 |
+| [18-report-the-gpu-placement-the-provider-can-serve](18-report-the-gpu-placement-the-provider-can-serve.md) | Report the GPU placement the provider can actually serve | Accepted | 2026-12-05 |
 
 ## The decisions in one paragraph
 
@@ -60,3 +61,10 @@ with none runs nothing at all. The budget is measured with `nvidia-smi` —
 a child process, because the crate forbids unsafe code and takes no NVML
 binding — and the CPU is never further away than one failed session
 ([17](17-place-inference-by-the-measured-vram-budget.md)).
+
+The sixth closes the gap the budget left open: the card having room is not
+the build being able to use it. A `--features cuda` build on a machine
+without the CUDA runtime libraries reports a GPU placement it can never
+take, so the plan now reads the provider's own cached verdict and answers
+`Placement::Cpu` with the reason ONNX Runtime gave
+([18](18-report-the-gpu-placement-the-provider-can-serve.md)).

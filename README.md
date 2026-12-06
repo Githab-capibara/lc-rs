@@ -8,7 +8,7 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust%20edition-2024-blue?logo=rust&logoColor=white" alt="Rust edition 2024"></a>
   <img src="https://img.shields.io/badge/MSRV-1.98-blue?logo=rust&logoColor=white" alt="MSRV 1.98">
   <img src="https://img.shields.io/badge/unsafe%20code-forbid-8250df?logo=rust&logoColor=white" alt="unsafe code: forbid">
-  <img src="https://img.shields.io/badge/Rust-12.7k%20lines-dea584?logo=rust&logoColor=white" alt="12.7k lines of Rust">
+  <img src="https://img.shields.io/badge/Rust-13.1k%20lines-dea584?logo=rust&logoColor=white" alt="13.1k lines of Rust">
 </p>
 <p>
   <a href="https://github.com/Githab-capibara/lc-rs/stargazers"><img src="https://img.shields.io/github/stars/Githab-capibara/lc-rs?style=flat&logo=github" alt="GitHub stars"></a>
@@ -230,6 +230,27 @@ What a run would decide right now is one line of `lc-rs model info <key>`,
 and the whole table is under `lc-rs doctor`'s *GPU placement* heading —
 the card, the provider's verdict, and every installed checkpoint.
 
+The plan is honest about what it cannot do: in a `--features cuda` build
+whose CUDA runtime is missing, `lc-rs model info` reports the CPU rather
+than a GPU placement the session could never take, and `lc-rs doctor`
+names the missing library as the cause instead of the card's free memory.
+
+## Downloading
+
+The retry loop is bounded twice. Ten attempts of a five-client list is the
+attempt count; a wall-clock ceiling is the budget:
+
+```bash
+# a slow-but-working proxy gets a tighter ceiling it may not reach
+LCRS_YTDLP_BUDGET_SECS=3600 lc-rs <url>
+# the operator who wants the old unbounded behaviour back
+LCRS_YTDLP_BUDGET_SECS=0 lc-rs <url>
+```
+
+A read that stalls is not a host that reads slowly: `--socket-timeout=60`
+is passed to `yt-dlp` for the same reason, so a single slow exit is not
+mistaken for a dead one and abandoned mid-transfer.
+
 ## Performance
 
 <img src="docs/assets/benchmark.svg" alt="Inference time per model for 33.6 seconds of audio, CPU-only, with the load shown separately" width="100%">
@@ -270,6 +291,7 @@ original `LOCALCAPTION_` one, so an existing setup keeps working.
 | `LCRS_THREADS` | the number of logical CPUs | the ONNX Runtime thread count |
 | `LCRS_CUDA` | on | in a `--features cuda` build: the GPU is tried first; `0` (or `false`, `no`, `off`) forces the CPU for one run |
 | `LCRS_GPU_FREE_MIB` | — | free VRAM in MiB, forced instead of measured; replays every placement branch on one card |
+| `LCRS_YTDLP_BUDGET_SECS` | `1800` | wall-clock ceiling on the whole client-retry loop of one download; `0` lifts it |
 
 The full list is in
 [docs/api/02-configuration.md](docs/api/02-configuration.md).
@@ -344,6 +366,14 @@ cargo test --release -- --ignored
 The mel front-end is checked numerically against the reference
 `transformers` extractor (`tests/features_parity.rs`), and the transcripts
 against the reference wording (`tests/asr_golden.rs`).
+
+The shape of a source, and the reason a placement is what it is, are covered
+without touching the network or the checkpoints:
+`tests/source_validation.rs` pins which of the four source forms is a path,
+which is an extractor id, and what a mistyped one is told; the placement
+tests in `src/gpu.rs` decide the boundary cases against the same probe the
+session uses, so a build whose CUDA runtime is missing cannot report a GPU
+placement it would never take.
 
 The front-end's optimisation is pinned by a unit test as well: the
 pre-optimisation implementation is kept in `src/ml/features.rs`'s test module

@@ -53,6 +53,11 @@ pub enum Error {
     #[error("usage error: {0}")]
     Usage(String),
 
+    /// The source the run was pointed at cannot be used: a local path that
+    /// is not there, or one that is neither a file nor a directory.
+    #[error("{0}")]
+    Source(String),
+
     /// Anything about the filesystem: creating directories, writing files,
     /// reading the batch list or the index.
     #[error("io error: {path:?}: {source}")]

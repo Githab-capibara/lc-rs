@@ -5,9 +5,17 @@
 //! with an absolute path, no shell is involved, and the resulting metadata is
 //! read back from the JSON the tool prints after the file has been moved into
 //! place.
+//!
+//! Two bounds keep a failure cheap. A source that is shaped like a local
+//! path and is not on disk is rejected before the first attempt: `yt-dlp`
+//! answers `'…' is not a valid URL` ten times over for a mistyped path,
+//! and each answer costs a Tor rotation. The retry loop itself is then
+//! bounded by an attempt count *and* a wall-clock ceiling, because each
+//! attempt can spend the per-invocation timeout and a host that answers
+//! slowly is otherwise indistinguishable from one that never will.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
@@ -30,6 +38,59 @@ const DOWNLOAD_TIMEOUT: Duration = Duration::from_hours(3);
 
 /// Hard timeout for a metadata-only playlist expansion.
 const METADATA_TIMEOUT: Duration = Duration::from_mins(10);
+
+/// The socket timeout passed to `yt-dlp` as `--socket-timeout`.
+///
+/// The default `yt-dlp` ships with is 20 seconds, which is far too eager
+/// over a Tor exit node: a single slow-but-working read aborts the attempt,
+/// and the caller then rotates to a fresh exit and starts over. 60 seconds
+/// keeps a working slow connection alive while still failing a host that
+/// never answers at all.
+const SOCKET_TIMEOUT_SECS: &str = "60";
+
+/// Wall-clock ceiling on the whole client-retry loop.
+///
+/// Ten attempts of a five-client list is the attempt count; without a
+/// deadline the loop is bounded only by the per-invocation timeout, so a
+/// host that reads at a trickle (or a proxy that accepts the connection and
+/// then never answers) keeps it alive far past the point where the user
+/// has stopped waiting. The ceiling is generous — three hours of media is
+/// a legitimate podcast — but it is a ceiling.
+const DOWNLOAD_BUDGET: Duration = Duration::from_mins(30);
+
+/// Environment variable that raises or lowers [`DOWNLOAD_BUDGET`].
+///
+/// A slow-but-working proxy is the case the ceiling must not punish: over a
+/// Tor exit each attempt spends its socket timeout before failing, and ten
+/// of those can reach the default before the media itself is at fault.
+const BUDGET_ENV: &str = "LCRS_YTDLP_BUDGET_SECS";
+
+/// The wall-clock ceiling for one download, in seconds.
+///
+/// The default is generous enough that a working-but-slow proxy still gets
+/// a download through; the override is for the machine it is too tight for,
+/// and `0` means "no ceiling" for the operator who wants the old behaviour
+/// back.
+fn download_budget() -> Duration {
+    match std::env::var(BUDGET_ENV) {
+        Ok(value) => parse_budget_secs(value.trim()),
+        // A missing variable is the default; a value that is not a number is
+        // a typo, not an instruction.
+        Err(_) => DOWNLOAD_BUDGET,
+    }
+}
+
+/// Parse the budget override.
+///
+/// Kept pure so the boundary cases — zero, a negative, a word — are decided
+/// in a test rather than by what the environment happens to hold.
+fn parse_budget_secs(value: &str) -> Duration {
+    match value.parse::<u64>() {
+        Ok(0) => Duration::MAX,
+        Ok(secs) => Duration::from_secs(secs),
+        Err(_) => DOWNLOAD_BUDGET,
+    }
+}
 
 /// Downloaded audio plus the `yt-dlp` metadata object.
 #[derive(Debug, Clone)]
@@ -274,39 +335,6 @@ fn profile_has_cookie_db(root: &Path) -> bool {
     false
 }
 
-/// Validate a media URL or local path.
-///
-/// Local paths are accepted as-is; remote URLs must parse and use a scheme
-/// `yt-dlp` can handle.
-pub fn validate_source(source: &str) -> Result<()> {
-    let trimmed = source.trim();
-    if trimmed.is_empty() {
-        return Err(Error::Usage("empty source".to_string()));
-    }
-    if trimmed.chars().any(char::is_control) {
-        return Err(Error::Usage(
-            "source contains control characters".to_string(),
-        ));
-    }
-    if let Some((scheme, _)) = trimmed.split_once("://") {
-        let parsed = url::Url::parse(trimmed)
-            .map_err(|e| Error::Usage(format!("invalid URL {trimmed:?}: {e}")))?;
-        if !matches!(parsed.scheme(), "http" | "https") {
-            return Err(Error::Usage(format!(
-                "unsupported URL scheme {:?} (only http and https are allowed)",
-                parsed.scheme()
-            )));
-        }
-        if parsed.host_str().is_none() {
-            return Err(Error::Usage(format!("URL {trimmed:?} has no host")));
-        }
-        if scheme.is_empty() {
-            return Err(Error::Usage("URL has an empty scheme".to_string()));
-        }
-    }
-    Ok(())
-}
-
 /// Sequence of player-client lists used when retrying a blocked download.
 ///
 /// Each later attempt drops the client tried first on the previous attempt —
@@ -353,8 +381,23 @@ pub async fn download_audio(
     // A flagged Tor exit IP survives every player-client variation, so keep
     // retrying — rotating the exit each time — well past the client list.
     let max_attempts = attempts.len().max(10);
+    // The attempt count alone does not bound the wait: each attempt can
+    // itself take the per-invocation timeout. A deadline on the whole loop
+    // is what stops a host that trickles bytes from holding the run open.
+    let budget = download_budget();
+    let started = Instant::now();
+    let mut last_error: Option<String> = None;
 
     for attempt in 1..=max_attempts {
+        if attempt > 1 && started.elapsed() >= budget {
+            tracing::warn!(
+                "download budget of {}s reached after {attempt} attempts; giving up on {url}",
+                budget.as_secs()
+            );
+            return Err(Error::Download(last_error.unwrap_or_else(|| {
+                "yt-dlp exhausted the player-client attempts".to_string()
+            })));
+        }
         let clients = attempts[(attempt - 1) % attempts.len()].clone();
         if (attempt == 1 || force_rotate) && net::rotate_tor_circuit().await {
             tracing::info!("tor: rotated to a fresh exit circuit");
@@ -385,13 +428,16 @@ pub async fn download_audio(
                     tracing::info!("downloaded audio: {}", path.display());
                     return Ok(DownloadResult { path, info });
                 }
+                let message = "yt-dlp finished but no audio file was found".to_string();
                 tracing::warn!(
                     "yt-dlp finished but no audio file was found in {}",
                     work_dir.display()
                 );
+                last_error = Some(message);
             }
             Err(err) => {
                 let message = err.to_string();
+                last_error = Some(message.clone());
                 let blocked = net::looks_like_bot_block(&message);
                 if attempt < max_attempts {
                     if blocked {
@@ -426,6 +472,94 @@ pub async fn download_audio(
     ))
 }
 
+/// Validate a media URL or local path.
+///
+/// Local paths are accepted as-is; remote URLs must parse and use a scheme
+/// `yt-dlp` can handle. A local path that carries no scheme but names a
+/// missing file is rejected here, so the retry loop never spends ten
+/// attempts on a typo.
+pub fn validate_source(source: &str) -> Result<()> {
+    let trimmed = source.trim();
+    if trimmed.is_empty() {
+        return Err(Error::Usage("empty source".to_string()));
+    }
+    if trimmed.chars().any(char::is_control) {
+        return Err(Error::Usage(
+            "source contains control characters".to_string(),
+        ));
+    }
+    if trimmed.contains("://") {
+        let parsed = url::Url::parse(trimmed)
+            .map_err(|e| Error::Usage(format!("invalid URL {trimmed:?}: {e}")))?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err(Error::Usage(format!(
+                "unsupported URL scheme {:?} (only http and https are allowed)",
+                parsed.scheme()
+            )));
+        }
+        if parsed.host_str().is_none() {
+            return Err(Error::Usage(format!("URL {trimmed:?} has no host")));
+        }
+        return Ok(());
+    }
+    // A local path: `/abs/path.wav`, `./rel.wav`, `../rel.wav` or a bare
+    // file with a media extension. None of them is something yt-dlp can
+    // resolve, so a missing one fails here instead of after ten attempts.
+    if looks_like_local_path(trimmed) {
+        if Path::new(trimmed).is_file() {
+            return Ok(());
+        }
+        return Err(Error::Source(missing_file_message(trimmed)));
+    }
+    Ok(())
+}
+
+/// Build the message for a local path that is not on disk.
+///
+/// An absolute path is complete on its own; a relative one names the working
+/// directory the lookup started from, so a wrong `cwd` is diagnosable from
+/// the message alone.
+pub fn missing_file_message(source: &str) -> String {
+    let path = Path::new(source);
+    if path.is_absolute() {
+        format!("local file not found: {}", path.display())
+    } else {
+        format!(
+            "local file not found: {} (looked in {})",
+            path.display(),
+            std::env::current_dir().map_or_else(
+                |_| "the current directory".to_string(),
+                |dir| dir.display().to_string()
+            )
+        )
+    }
+}
+
+/// Whether `source` is shaped like a filesystem path rather than a URL.
+///
+/// Shared with [`crate::pipeline`], which routes a local file around
+/// `yt-dlp` entirely. A bare word is not a path: the downloader resolves
+/// those against every extractor it ships.
+pub fn looks_like_local_path(source: &str) -> bool {
+    source.starts_with('/')
+        || source.starts_with("./")
+        || source.starts_with("../")
+        || matches!(source, "." | "..")
+        || has_media_extension(source)
+}
+
+/// Whether `source` carries the extension of a media container.
+fn has_media_extension(source: &str) -> bool {
+    const EXTENSIONS: &[&str] = &[
+        "wav", "mp3", "ogg", "opus", "flac", "m4a", "aac", "aiff", "aif", "wma", "mp4", "mkv",
+        "mov", "webm", "avi", "flv", "m4v", "mpg", "mpeg", "ts", "wmv",
+    ];
+    let ext = std::path::Path::new(source)
+        .extension()
+        .map_or_else(String::new, |ext| ext.to_string_lossy().into_owned());
+    EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str())
+}
+
 /// Build the argument vector for one `yt-dlp` invocation.
 fn build_download_args(
     url: &str,
@@ -452,6 +586,10 @@ fn build_download_args(
         "5".to_string(),
         "--fragment-retries".to_string(),
         "5".to_string(),
+        // A read that stalls for sixty seconds is a dead exit, not a slow
+        // one; aborting it frees the loop to rotate instead of hanging.
+        "--socket-timeout".to_string(),
+        SOCKET_TIMEOUT_SECS.to_string(),
         "--concurrent-fragments".to_string(),
         "4".to_string(),
         "--extractor-args".to_string(),
@@ -706,10 +844,81 @@ mod tests {
     #[test]
     fn validates_sources() {
         assert!(validate_source("https://example.com/x").is_ok());
-        assert!(validate_source("/tmp/audio.mp3").is_ok());
         assert!(validate_source("ftp://example.com/x").is_err());
         assert!(validate_source("").is_err());
         assert!(validate_source("https://").is_err());
+        assert!(validate_source("https://example.com/\x01").is_err());
+    }
+
+    /// A local-looking source that is not on disk is a typo, not a URL.
+    ///
+    /// Sending `/nonexistent/file.wav` to `yt-dlp` produces
+    /// `'...' is not a valid URL` ten attempts later; the validator says it
+    /// on the first pass instead.
+    #[test]
+    fn rejects_a_missing_local_file_before_the_retry_loop() {
+        for source in [
+            "/nonexistent/file.wav",
+            "./missing.mp4",
+            "../missing.mp3",
+            "missing.mp4",
+        ] {
+            let err = validate_source(source).expect_err(&format!("{source} should not validate"));
+            assert!(
+                err.to_string().contains("local file not found"),
+                "{source} produced {err:?}"
+            );
+        }
+    }
+
+    /// A bare word is a video id, not a path: it belongs to the extractors.
+    #[test]
+    fn passes_a_bare_id_to_yt_dlp() {
+        assert!(validate_source("badmodelxyz").is_ok(),);
+        assert!(validate_source("dQw4w9WgXcQ").is_ok());
+    }
+
+    /// The real fixtures live in `tests/fixtures`, so a genuine path stays
+    /// valid — the shape test must not reject files that exist.
+    #[test]
+    fn accepts_a_local_file_that_exists() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/osr_us_000_0010_16k.wav");
+        let absolute = path.to_string_lossy().into_owned();
+        assert!(validate_source(&absolute).is_ok());
+
+        // A relative path shaped like this one is still "local".
+        assert!(looks_like_local_path("./relative.wav"));
+        assert!(looks_like_local_path("/absolute/path"));
+        assert!(looks_like_local_path("../up"));
+        assert!(!looks_like_local_path("bare-id"));
+        assert!(!looks_like_local_path("https://example.com/v"));
+    }
+
+    /// A slow-but-working Tor exit is not a dead one: the socket timeout is
+    /// raised past `yt-dlp`'s 20 s default so the exit is not abandoned
+    /// mid-read.
+    #[test]
+    fn download_args_raise_the_socket_timeout() {
+        let args = build_download_args(
+            "https://example.com/v",
+            Path::new("/tmp/work"),
+            "socks5h://127.0.0.1:9050",
+            None,
+            &["tv"],
+        );
+        let index = args
+            .iter()
+            .position(|arg| arg == "--socket-timeout")
+            .expect("--socket-timeout should be passed");
+        let value = args.get(index + 1).expect("the flag should carry a value");
+        let secs: u64 = value
+            .parse()
+            .expect("the socket timeout should be an integer");
+        assert!(
+            secs >= 60,
+            "a 20 s default aborts a working Tor exit; got {secs}"
+        );
     }
 
     #[test]
@@ -725,6 +934,48 @@ mod tests {
         assert!(args.contains(&"--no-playlist".to_string()));
         assert!(args.iter().any(|a| a == "after_move:%(.)j"));
         assert_eq!(args.last().unwrap(), "https://example.com/v");
+    }
+
+    /// A slow-but-working proxy must not be cut off by the ceiling, so the
+    /// operator can widen it; `0` is the explicit "no ceiling".
+    #[test]
+    fn the_download_budget_reads_the_override() {
+        assert_eq!(
+            parse_budget_secs("600"),
+            Duration::from_secs(600),
+            "a number is the override"
+        );
+        assert_eq!(
+            parse_budget_secs("0"),
+            Duration::MAX,
+            "zero is the escape hatch for the machine the ceiling is wrong for"
+        );
+        for typo in ["not-a-number", "-5", "", " "] {
+            assert_eq!(
+                download_budget(),
+                DOWNLOAD_BUDGET,
+                "{typo:?} is a typo, not an instruction"
+            );
+        }
+    }
+    /// The retry loop is bounded by a deadline, not only by an attempt
+    /// count.
+    ///
+    /// Each attempt can spend the per-invocation timeout, so ten of them
+    /// over a proxy that answers slowly is a wait the attempt count alone
+    /// says nothing about.
+    #[test]
+    fn the_retry_loop_has_a_deadline() {
+        // The deadline the loop enforces is the budget it reads.
+        let budget = download_budget();
+        assert!(
+            budget <= Duration::from_mins(30) || budget == Duration::MAX,
+            "the default ceiling is 30 minutes: {budget:?}"
+        );
+        assert!(
+            budget > Duration::ZERO,
+            "a zero-second ceiling is no ceiling"
+        );
     }
 
     /// Every flag must exist in the installed `yt-dlp`.

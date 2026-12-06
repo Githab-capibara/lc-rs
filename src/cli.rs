@@ -652,25 +652,46 @@ fn print_model_usage() {
 /// `lc-rs model list`.
 fn model_list() -> i32 {
     println!("Models used by lc-rs:\n");
-    println!("  {:<30}{:<14}{:>10}   Status", "Key", "Role", "Size");
+    // The columns are sized against the rows actually printed. The two
+    // fixed widths below are floors: `nemotron-3.5-asr-streaming-0.6b` is
+    // 31 characters and `multilingual` is 12, and both are longer than the
+    // floors they would otherwise overflow.
+    let rows = models::list_status();
+    let key_width = rows
+        .iter()
+        .map(|row| row.spec.key.len())
+        .chain(std::iter::once("Key".len()))
+        .max()
+        .unwrap_or(30)
+        .max(20);
+    let role_width = rows
+        .iter()
+        .map(|row| row.spec.role.len())
+        .chain(std::iter::once("Role".len()))
+        .max()
+        .unwrap_or(14);
     println!(
-        "  {:<30}{:<14}{:>10}   {}",
-        "-".repeat(30),
-        "-".repeat(14),
+        "  {:<key_width$}{:<role_width$}{:>10}   Status",
+        "Key", "Role", "Size"
+    );
+    println!(
+        "  {:<key_width$}{:<role_width$}{:>10}   {}",
+        "-".repeat(key_width),
+        "-".repeat(role_width),
         "-".repeat(10),
         "-".repeat(11)
     );
-    for row in models::list_status() {
+    for row in &rows {
         let size = doctor::format_size_mb(row.spec.approx_size_mb);
         let status = if row.installed {
-            "✅ installed"
+            "installed"
         } else if row.spec.optional {
             "optional — not installed"
         } else {
             "not installed"
         };
         println!(
-            "  {:<30}{:<14}{:>10}   {status}",
+            "  {:<key_width$}{:<role_width$}{:>10}   {status}",
             row.spec.key, row.spec.role, size
         );
     }

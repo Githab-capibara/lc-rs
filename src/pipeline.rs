@@ -206,9 +206,23 @@ pub fn resolve_model(
     Ok((ml::asr::model_for_language(&code).to_string(), code))
 }
 
-/// Whether `source` points at a local file rather than a URL.
+/// Whether `source` points at a local path rather than at a URL.
+///
+/// The test is *shaped like a path*, not "a file that exists": a source that
+/// names a path which is not there is a local path that is missing, and
+/// saying so directly beats sending it through `yt-dlp` as a bogus URL. A
+/// bare word such as `badmodelxyz` is still handed to `yt-dlp`, because the
+/// downloader resolves bare ids against every extractor it ships.
 fn is_local_file(source: &str) -> bool {
-    !source.contains("://") && Path::new(source).is_file()
+    !source.contains("://") && downloader::looks_like_local_path(source)
+}
+
+/// The error a source that looks like a local file but is not one produces.
+///
+/// Delegated to the downloader so the two modules cannot drift into
+/// reporting the same condition two different ways.
+fn missing_local_file(source: &str) -> Error {
+    Error::Source(downloader::missing_file_message(source))
 }
 
 /// Run the whole pipeline on `source`.
@@ -314,6 +328,12 @@ async fn run_pipeline(
     let info: Value;
     let media: PathBuf;
     if is_local_file(source) {
+        // The shape test says "this is a path", so a path that is not
+        // there is a typo, not a video id. Report it before the downloader
+        // turns it into a bogus URL.
+        if !Path::new(source).is_file() {
+            return Err(missing_local_file(source));
+        }
         let path = std::fs::canonicalize(source).map_err(|e| Error::io(source, e))?;
         media = path.clone();
         info = serde_json::json!({
@@ -609,16 +629,42 @@ mod tests {
         assert_eq!(normalize_language("English"), "en");
     }
 
+    /// A source is routed to the local branch by its *shape*, not by whether
+    /// something is there: a missing `.wav` is a typo that deserves an
+    /// explicit "file not found", not ten `yt-dlp` attempts.
     #[test]
-    fn local_file_detection_requires_an_existing_file() {
+    fn local_file_detection_is_shape_based() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("clip.wav");
+        let missing = dir.path().join("clip.wav");
+        let present = dir.path().join("here.wav");
 
-        // A path without a scheme is only local once something is there.
-        assert!(!is_local_file(&path.to_string_lossy()));
-        std::fs::write(&path, b"not really audio").unwrap();
-        assert!(is_local_file(&path.to_string_lossy()));
+        assert!(
+            is_local_file(&missing.to_string_lossy()),
+            "a missing .wav is still a local path"
+        );
+        std::fs::write(&present, b"not really audio").unwrap();
+        assert!(is_local_file(&present.to_string_lossy()));
         assert!(!is_local_file("https://example.com/watch?v=dQw4w9WgXcQ"));
+        assert!(
+            !is_local_file("dQw4w9WgXcQ"),
+            "a bare id belongs to the downloader's extractors"
+        );
+    }
+
+    /// The error names the path and the directory the lookup started from,
+    /// so a wrong working directory is diagnosable from the message alone.
+    #[test]
+    fn missing_local_file_error_names_the_path() {
+        let message = missing_local_file("./clip.wav").to_string();
+        assert!(message.starts_with("local file not found:"), "{message}");
+        assert!(message.contains("clip.wav"), "{message}");
+        assert!(message.contains("looked in"), "{message}");
+
+        let absolute = missing_local_file("/nonexistent/clip.wav").to_string();
+        assert_eq!(
+            absolute, "local file not found: /nonexistent/clip.wav",
+            "an absolute path needs no directory appended"
+        );
     }
 
     #[test]

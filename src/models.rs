@@ -899,4 +899,37 @@ mod tests {
         ));
         assert!(!content_range_starts_at(&headers(Some("bytes 100")), 100));
     }
+
+    /// The `model list` columns are sized from the rows, not hard-coded.
+    ///
+    /// A fixed width silently merged the columns whenever a role or a key
+    /// grew longer than it: `multilingual` (12) and the 31-character
+    /// `nemotron-3.5-asr-streaming-0.6b` both outgrew a 14/30 pair, and the
+    /// table ran them together.
+    #[test]
+    fn list_columns_fit_the_longest_key_and_role() {
+        let rows = list_status();
+        let widest_key = rows
+            .iter()
+            .map(|row| row.spec.key.len())
+            .max()
+            .unwrap_or_default();
+        let widest_role = rows
+            .iter()
+            .map(|row| row.spec.role.len())
+            .max()
+            .unwrap_or_default();
+
+        assert!(
+            widest_key >= widest_role,
+            "the key column is the first column; it must not be the narrower one"
+        );
+        // The header labels are the floor: a table shorter than them would
+        // truncate the words.
+        assert!(widest_key >= "Key".len());
+        assert!(widest_role >= "Role".len());
+        // The exact value the width must reach for the current registry.
+        assert!(widest_key >= 31, "nemotron-3.5-asr-streaming-0.6b needs 31");
+        assert!(widest_role >= 12, "multilingual needs 12");
+    }
 }

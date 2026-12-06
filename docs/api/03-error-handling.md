@@ -25,6 +25,7 @@ instead of scraping a message.
 | `UnknownModel` | the registry does not know the requested key |
 | `Playlist` | the playlist expansion failed |
 | `Usage` | a local capability check failed |
+| `Source` | the source the run was pointed at cannot be used: a local path that is not on disk, or one shaped like neither a file nor a URL |
 | `Io` | a filesystem operation failed; carries the path and the source error |
 | `Json` | a JSON (de)serialisation failed |
 | `Onnx` | an ONNX Runtime call failed |

@@ -27,6 +27,7 @@ both are set, `LCRS_` wins.
 | `LCRS_THREADS` / `LOCALCAPTION_THREADS` | the number of logical CPUs | the ONNX Runtime intra-op thread count |
 | `LCRS_CUDA` / `LOCALCAPTION_CUDA` | on | in a `--features cuda` build: the GPU is tried first and this variable is the override; `0` (or `false`, `no`, `off`) forces the CPU |
 | `LCRS_GPU_FREE_MIB` | — | free VRAM in MiB, forced instead of measured; `lc-rs` then places every checkpoint against this number |
+| `LCRS_YTDLP_BUDGET_SECS` | `1800` | wall-clock ceiling in seconds on the whole `yt-dlp` client-retry loop of one download; `0` lifts it |
 | `XDG_DATA_HOME` | `~/.local/share` on Linux | the platform data root |
 | `XDG_CONFIG_HOME` | `~/.config` on Linux | the platform config root |
 | `XDG_CACHE_HOME` | `~/.cache` on Linux | the platform cache root |

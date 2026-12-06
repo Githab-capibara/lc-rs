@@ -25,7 +25,7 @@ as well and behaves identically — the subcommands are dispatched by hand in
 
 | Flag | Default | Purpose |
 |---|---|---|
-| `<URL>` | — | the source: a `YouTube` URL, any URL `yt-dlp` supports, or a path to a local video/audio file |
+| `<URL>` | — | the source: a `YouTube` URL, any URL `yt-dlp` supports, a bare video id, or a path to a local video/audio file |
 | `--batch <FILE>` | — | transcribe every non-empty, non-`#` line of `FILE` sequentially; mutually exclusive with `<URL>` |
 | `--model <KEY>` | — | force a specific ASR model key, skipping the language routing |
 | `-o, --out <DIR>` | `transcripts` | the output directory |
@@ -69,6 +69,29 @@ lc-rs talk.mp3 --model qwen3-asr-0.6b
 
 # Every format plus a local summary.
 lc-rs talk.mp3 --output-format all --summary --summary-model llama3.1:8b
+```
+
+## What a source may be
+
+Four forms are accepted, and they are told apart by *shape* — a bare word is
+an extractor id, a slash or a media extension makes it a path:
+
+| Form | Example | Handled by |
+|---|---|---|
+| A URL | `https://www.youtube.com/watch?v=…` | `yt-dlp` |
+| A bare video id | `dQw4w9WgXcQ` | `yt-dlp`'s extractors |
+| An absolute path | `/mnt/media/podcast.wav` | the local branch of the pipeline |
+| A relative path | `./lecture.mp4`, `../clip.mkv` | the local branch |
+
+A source shaped like a path that is not on disk is an error on the first
+pass, not after the retry loop: `yt-dlp` reports `'…' is not a valid URL`
+once per attempt, and ten answers to a mistyped path cost a Tor rotation
+each. The message names the path and, for a relative one, the working
+directory the lookup started from:
+
+```console
+$ lc-rs ./missing.wav
+lc-rs: local file not found: ./missing.wav (looked in /home/user/media)
 ```
 
 ## `lc-rs doctor`
@@ -164,7 +187,11 @@ Execution:    ONNX Runtime (GPU, arena capped at 1116 MiB, the rest on the CPU)
 ```
 
 `ONNX Runtime (CPU)` means either that the build has no CUDA provider, that
-`LCRS_CUDA=0` was set, or that the card has no room for the checkpoint.
+`LCRS_CUDA=0` was set, that the card has no room for the checkpoint, or that
+the provider is compiled in but cannot register on this machine — a missing
+CUDA runtime. The provider's own verdict is read through the same probe the
+session uses, so a build whose CUDA libraries are absent reports the CPU
+instead of a GPU placement it could never take.
 [design/01-pipeline-stages.md](../design/01-pipeline-stages.md) has the
 rules; `lc-rs doctor` prints the numbers behind the decision.
 

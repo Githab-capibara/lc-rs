@@ -17,7 +17,10 @@ independently.
    The metadata (`id`, `title`, `duration`, `chapters`, `webpage_url`) comes
    back as JSON on stdout and is parsed into a `serde_json::Value`. A local
    file skips this stage entirely and gets a synthetic metadata document
-   built from its path.
+   built from its path. A source that is shaped like a local path but is not
+   on disk is rejected by `validate_source` before any attempt, because the
+   only thing the retry loop can do with a mistyped path is fail ten times
+   over.
 2. **Normalise the audio.** `src/audio.rs` spawns `ffmpeg` to re-encode the
    media into a 16 kHz mono PCM WAV under `<out>/.work/`. The sample rate
    and the channel count are enforced regardless of the source, because
@@ -165,6 +168,8 @@ artefact in the single-file mode.
 |---|---|---|
 | `yt-dlp` missing | `Error::Dependency` | `lc-rs: dependency error: …` |
 | `yt-dlp` failed | `Error::Download` | the yt-dlp stderr, verbatim |
+| The retry loop hit its ceiling | `Error::Download` | `download budget of 1800s reached after N attempts`, then the last reason recorded |
+| The source is a local path that is not there | `Error::Source` | `local file not found: ./x.wav (looked in …)` — on the first pass, before any attempt |
 | `ffmpeg` failed | `Error::AudioConversion` | the ffmpeg stderr, verbatim |
 | A checkpoint is missing | `Error::Dependency` | the list of missing artefacts and the `lc-rs model download` command |
 | The classifier or the ASR failed | `Error::Transcription` / `Error::Onnx` | the ONNX Runtime message |

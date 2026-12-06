@@ -15,6 +15,7 @@ use std::time::Duration;
 use crate::config;
 use crate::downloader;
 use crate::errors::{Error, Result};
+use crate::ml::CudaSupport;
 use crate::models;
 use crate::net;
 use crate::proc;
@@ -272,12 +273,25 @@ pub async fn run() -> Diagnostics {
         advisory: false,
     });
     match crate::ml::environment() {
-        Ok(_) => diagnostics.checks.push(Check {
-            label: "onnxruntime".to_string(),
-            ok: true,
-            detail: format!("in-process ({})", crate::ml::cuda_support().detail()),
-            advisory: false,
-        }),
+        Ok(_) => {
+            // The environment loads either way: the CUDA provider is a
+            // late registration inside it. A compiled-in provider that
+            // refuses to register is a build the GPU cannot use, so the
+            // cast reflects the provider rather than the runtime's own
+            // health — and the reason is the thing to read.
+            let support = crate::ml::cuda_support();
+            // A compiled-in provider that refuses to register here is a
+            // failure, not a status: every session on this build stays on
+            // the CPU. The detail carries the reason so the cast is never
+            // the whole message.
+            let usable = !matches!(support, CudaSupport::Unavailable(_));
+            diagnostics.checks.push(Check {
+                label: "onnxruntime".to_string(),
+                ok: usable,
+                detail: format!("in-process ({})", support.detail()),
+                advisory: false,
+            });
+        }
         Err(err) => diagnostics.checks.push(Check {
             label: "onnxruntime".to_string(),
             ok: false,
@@ -372,9 +386,12 @@ fn report_gpu(diagnostics: &mut Diagnostics) {
     }
 
     let support = crate::ml::cuda_support();
+    // A compiled-in provider that cannot register here is a failure, not a
+    // status: every session on this build stays on the CPU.
+    let provider_ok = !matches!(support, CudaSupport::Unavailable(_));
     diagnostics.checks.push(Check {
         label: "cuda execution provider".to_string(),
-        ok: true,
+        ok: provider_ok,
         detail: support.detail(),
         advisory: false,
     });
