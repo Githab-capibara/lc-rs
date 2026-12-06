@@ -11,6 +11,7 @@
 //!    transcript, and the transcript is added to the search index.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -60,6 +61,12 @@ pub struct PipelineOptions {
     pub proxy: Option<String>,
     /// Request a fresh Tor exit circuit before downloading.
     pub force_rotate: bool,
+    /// Wall-clock ceiling for this item's download retry loop.
+    ///
+    /// `None` means the configured default. A batch run fills this in with the
+    /// list's share, so one dead source cannot spend every later source's
+    /// ceiling on failing.
+    pub download_budget: Option<Duration>,
 }
 
 impl Default for PipelineOptions {
@@ -77,6 +84,7 @@ impl Default for PipelineOptions {
             cookies: None,
             proxy: None,
             force_rotate: false,
+            download_budget: None,
         }
     }
 }
@@ -348,6 +356,7 @@ async fn run_pipeline(
             options.cookies.as_deref(),
             options.proxy.as_deref(),
             options.force_rotate,
+            options.download_budget,
         )
         .await?;
         media = downloaded.path;

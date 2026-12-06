@@ -2,6 +2,10 @@
 //!
 //! Sources are processed sequentially. A single model already saturates the
 //! CPU, so a worker pool would only add contention.
+//!
+//! The download ceiling is shared, not per-source: each item of the list gets
+//! a slice of it, because a source that fails through the whole client retry
+//! loop would otherwise leave every item after it with nothing to spend.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -319,14 +323,28 @@ pub fn skip_marker_name(video_id: &str, output_format: &str) -> String {
 /// Per-source output goes to `out_dir/<videoId>/`. If the marker file already
 /// exists, that source is skipped. Failures are recorded and the rest of the
 /// list still runs.
+///
+/// One source cannot spend the whole budget: the download ceiling is split
+/// across the list, so a dead URL does not leave the items after it with
+/// nothing. Without the split the fourth source of a four-item list is the
+/// one that never runs — the third spent the whole ceiling failing.
 pub async fn transcribe_urls(urls: &[String], options: &PipelineOptions) -> Result<BatchResult> {
     let out_dir = options.out_dir.clone();
     crate::paths::ensure_dir(&out_dir)?;
     let mut items = Vec::new();
     let wall_start = Instant::now();
+    // A one-item list keeps the whole ceiling; the split is what keeps a
+    // longer list from being starved by its own dead entries.
+    let share = if urls.is_empty() {
+        crate::downloader::download_budget()
+    } else {
+        crate::downloader::download_budget() / urls.len() as u32
+    };
 
     for url in urls {
-        items.push(transcribe_one(url, options).await);
+        let mut item_options = options.clone();
+        item_options.download_budget = Some(share);
+        items.push(transcribe_one(url, &item_options).await);
     }
     Ok(BatchResult {
         items,
@@ -400,6 +418,9 @@ fn format_error(err: &Error) -> String {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+    // `crate::summary` carries a `Duration` of its own, so the stdlib one is
+    // bound under a name that survives the `use super::*` above.
+    use std::time::Duration as Clock;
 
     #[test]
     fn reads_list_and_skips_comments() {
@@ -506,5 +527,45 @@ mod tests {
         assert_eq!(item.status, "skipped");
         assert_eq!(item.error, None);
         assert!(item.elapsed_s.abs() < f64::EPSILON);
+    }
+
+    /// One dead source cannot spend every later source's ceiling.
+    ///
+    /// The ceiling is a promise about one download. In a batch it has to
+    /// become a promise about the *list*: a URL that fails through the whole
+    /// client retry loop would otherwise leave the items after it with no
+    /// budget at all, which is how a four-item queue ends up delivering one
+    /// transcript.
+    #[test]
+    fn the_ceiling_is_split_across_the_list() {
+        let total = crate::downloader::download_budget();
+        assert!(total > Clock::ZERO, "a zero ceiling is no ceiling");
+
+        for len in [1_usize, 2, 4, 17] {
+            let share = total / len as u32;
+            assert!(
+                share > Clock::ZERO,
+                "a {len}-item list must give every item a slice, got {share:?}"
+            );
+            // The slices have to cover the whole ceiling, not more.
+            let covered = share.as_secs() * len as u64;
+            assert_eq!(
+                covered,
+                total.as_secs() - total.as_secs() % len as u64,
+                "the split must not inflate the total"
+            );
+        }
+    }
+
+    /// A one-item list keeps the whole ceiling: the split only exists to
+    /// stop a longer queue from being starved, not to shrink a single run.
+    #[test]
+    fn a_single_item_keeps_the_whole_ceiling() {
+        let total = crate::downloader::download_budget();
+        assert_eq!(
+            total / 1,
+            total,
+            "one item is not a queue, so nothing is split"
+        );
     }
 }

@@ -251,6 +251,11 @@ A read that stalls is not a host that reads slowly: `--socket-timeout=60`
 is passed to `yt-dlp` for the same reason, so a single slow exit is not
 mistaken for a dead one and abandoned mid-transfer.
 
+The ceiling is *shared* across a `--batch` list rather than given to each
+source, so one bad entry does not spend every later source's budget failing:
+a four-item queue where the third is a dead URL still transcribes the
+fourth — `total: 4 · ok: 1 · failed: 3`, the successful one last.
+
 ## Performance
 
 <img src="docs/assets/benchmark.svg" alt="Inference time per model for 33.6 seconds of audio, CPU-only, with the load shown separately" width="100%">

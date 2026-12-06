@@ -63,6 +63,8 @@ transcribed — the reference behaviour.
 | Constant | Value | Owner |
 |---|---|---|
 | Playlist expansion timeout | 10 min | `playlist::EXPANSION_TIMEOUT` |
+| Download ceiling, one source | 30 min | `downloader::DOWNLOAD_BUDGET` / `LCRS_YTDLP_BUDGET_SECS` |
+| Download ceiling, one batch item | the above, divided by the list length | `batch::transcribe_urls` |
 
 ## Failure modes
 
@@ -71,6 +73,13 @@ transcribed — the reference behaviour.
 - **The batch file is empty.** `lc-rs: no URLs in …`, exit code `1`.
 - **A source fails.** The failure is recorded in the summary table and the
   remaining sources are still processed.
+- **A source spends the whole download ceiling.** The remaining sources are
+  still processed — the ceiling is split across the list. Without the split,
+  a source shaped like a video id that does not exist burns through ten
+  retries of the five-client list at roughly the socket timeout each, and the
+  item after it starts with nothing left to spend. That is how a four-item
+  queue came to produce one transcript; the split is what the third item
+  used to starve the fourth of.
 - **The playlist cannot be expanded.** `Error::Playlist`; the whole run
   stops, because there is nothing to transcribe.
 - **`--playlist-limit 0`.** The limit is ignored — zero means "no limit",

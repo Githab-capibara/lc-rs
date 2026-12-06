@@ -48,7 +48,7 @@ const METADATA_TIMEOUT: Duration = Duration::from_mins(10);
 /// never answers at all.
 const SOCKET_TIMEOUT_SECS: &str = "60";
 
-/// Wall-clock ceiling on the whole client-retry loop.
+/// Wall-clock ceiling on the whole client-retry loop of one download.
 ///
 /// Ten attempts of a five-client list is the attempt count; without a
 /// deadline the loop is bounded only by the per-invocation timeout, so a
@@ -71,7 +71,7 @@ const BUDGET_ENV: &str = "LCRS_YTDLP_BUDGET_SECS";
 /// a download through; the override is for the machine it is too tight for,
 /// and `0` means "no ceiling" for the operator who wants the old behaviour
 /// back.
-fn download_budget() -> Duration {
+pub fn download_budget() -> Duration {
     match std::env::var(BUDGET_ENV) {
         Ok(value) => parse_budget_secs(value.trim()),
         // A missing variable is the default; a value that is not a number is
@@ -359,6 +359,7 @@ pub async fn download_audio(
     cookies: Option<&str>,
     proxy: Option<&str>,
     force_rotate: bool,
+    budget: Option<Duration>,
 ) -> Result<DownloadResult> {
     validate_source(url)?;
     paths::ensure_dir(work_dir)?;
@@ -384,7 +385,9 @@ pub async fn download_audio(
     // The attempt count alone does not bound the wait: each attempt can
     // itself take the per-invocation timeout. A deadline on the whole loop
     // is what stops a host that trickles bytes from holding the run open.
-    let budget = download_budget();
+    // A batch run passes its share of the ceiling, so a dead source spends
+    // its own budget rather than every later source's.
+    let budget = budget.unwrap_or_else(download_budget);
     let started = Instant::now();
     let mut last_error: Option<String> = None;
 

@@ -416,6 +416,9 @@ fn pipeline_options(args: &TranscribeArgs) -> PipelineOptions {
             None
         },
         force_rotate: args.rotate_tor,
+        // A single run gets the whole configured ceiling; a batch passes its
+        // own share down. `None` here means "whatever the default is".
+        download_budget: None,
     }
 }
 
@@ -652,10 +655,11 @@ fn print_model_usage() {
 /// `lc-rs model list`.
 fn model_list() -> i32 {
     println!("Models used by lc-rs:\n");
-    // The columns are sized against the rows actually printed. The two
-    // fixed widths below are floors: `nemotron-3.5-asr-streaming-0.6b` is
-    // 31 characters and `multilingual` is 12, and both are longer than the
-    // floors they would otherwise overflow.
+    // The columns are sized against the rows actually printed. The chain feeds
+    // the header labels in as floors so the words survive, and `.max()` keeps a
+    // floor under a short column; `nemotron-3.5-asr-streaming-0.6b` is 31
+    // characters and `multilingual` is 12, and both used to run into whatever
+    // followed them.
     let rows = models::list_status();
     let key_width = rows
         .iter()
