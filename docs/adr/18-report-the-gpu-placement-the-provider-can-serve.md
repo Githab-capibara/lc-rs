@@ -16,14 +16,14 @@ build can put anything on it*.
 On this machine the hole is not theoretical. The `--features cuda` build
 reports
 
-```
+```text
 $ lc-rs model info parakeet-tdt-0.6b-v3
 Execution:    ONNX Runtime (GPU, full arena)
 ```
 
 and every session it creates prints
 
-```
+```text
  WARN the CUDA execution provider is unavailable on this machine
       (… libcublasLt.so.13: cannot open shared object file …);
       every session stays on the CPU
